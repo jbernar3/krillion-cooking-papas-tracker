@@ -185,10 +185,10 @@ code { font-family: var(--px); color: var(--cyan); }
 }
 @media (min-width: 880px) {
   .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
-  .tally, .standing, .reigning, .archived .calendar { grid-column: 1 / -1; }
+  .tally, .standing, .reigning, .past, .archived .calendar { grid-column: 1 / -1; }
 }
 
-.kitchen, .calendar, .tally, .standing, .reigning {
+.kitchen, .calendar, .tally, .standing, .reigning, .past {
   position: relative;
   background: rgb(13 26 46 / .82);
   border: 1px solid var(--line);
@@ -196,7 +196,7 @@ code { font-family: var(--px); color: var(--cyan); }
   box-shadow: 0 0 0 1px rgb(5 10 20 / .6), 0 18px 40px -20px rgb(0 0 0 / .8);
 }
 /* Pixel corner ticks: the panels' one ornament */
-.kitchen::before, .calendar::before, .tally::before, .standing::before, .reigning::before {
+.kitchen::before, .calendar::before, .tally::before, .standing::before, .reigning::before, .past::before {
   content: "";
   position: absolute;
   inset: -1px;
@@ -403,3 +403,15 @@ input#score { font-size: 1.8rem; color: var(--gold); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Past Lebrons: one row per finished month, newest first */
+.past-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.past-list li {
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "crown when pts" "crown name pts";
+  align-items: center; column-gap: 14px; padding: 10px 12px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--pc) 6%, var(--deep));
+}
+.past-crown { grid-area: crown; width: 40px; height: 33px; }
+.past-when { grid-area: when; font-size: 1rem; letter-spacing: .15em; text-transform: uppercase; color: var(--drift); }
+.past-name { grid-area: name; font-size: 1.6rem; line-height: 1; text-transform: uppercase; letter-spacing: .06em; color: var(--pc); }
+.past-pts { grid-area: pts; font-size: 1.4rem; color: var(--foam); font-variant-numeric: tabular-nums; }

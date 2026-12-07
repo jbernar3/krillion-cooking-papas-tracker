@@ -135,10 +135,11 @@ const nameList = (ids) => {
   return names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 };
 
-// All-season points per papa.
-function totalsFor(map, players) {
+// Points per papa: all season, or only the days in one month ("YYYY-MM") when a month is given.
+function totalsFor(map, players, month = null) {
   const totals = Object.fromEntries(players.map((p) => [p.id, 0]));
-  for (const day of map.values()) {
+  for (const [date, day] of map) {
+    if (month && !date.startsWith(month)) continue;
     for (const [id, score] of Object.entries(day)) if (id in totals) totals[id] += score;
   }
   return totals;
@@ -156,6 +157,7 @@ function renderChrome() {
   $("archive-banner").hidden = !archived;
   $("kitchen").hidden = archived;
   $("reigning").hidden = archived;
+  $("past").hidden = archived;
   $("lebron-title").textContent = archived ? `${season.label} Lebron` : "Current Lebron";
   $("jester-title").textContent = archived ? `${season.label} Jestermaxxer` : "Current Jestermaxxer";
   $("mookfish-title").textContent = archived ? `${season.label} Mookfish` : "Current Mookfish";
@@ -277,18 +279,25 @@ function renderTally() {
     .join("");
 }
 
-// Season points, ranked by distinct totals: the Lebron has the most, then the Jestermaxxer (2nd),
+const monthKey = (s) => s.slice(0, 7); // "YYYY-MM-DD" -> "YYYY-MM"
+const monthName = (key, opts = { month: "long" }) => parseYmd(`${key}-01`).toLocaleDateString("en-US", opts);
+
+// Points ranked by distinct totals: the Lebron has the most, then the Jestermaxxer (2nd),
 // then the Mookfish (3rd); the doofus has the fewest. Tied totals share the title. The doofus title
-// wins over 2nd/3rd, so with three papas there's no Mookfish.
+// wins over 2nd/3rd, so with three papas there's no Mookfish. The live season ranks this month's
+// points, so the titles reset on the 1st; the archive ranks its whole (final) season.
 function renderStandings() {
   const middle = [["jester", "jester"], ["mookfish", "mookfish"]];
-  if (days.size === 0) {
-    $("lebron-body").innerHTML = `<p class="standing-empty">No scores yet, so the crown is up for grabs.</p>`;
-    $("doofus-body").innerHTML = `<p class="standing-empty">No scores yet, so nobody's the doofus. Yet.</p>`;
+  const month = season.readOnly ? null : monthKey(todayStr());
+  const scored = [...days.keys()].some((d) => !month || d.startsWith(month));
+  if (!scored) {
+    const when = month ? `No ${monthName(month)} scores yet` : "No scores yet";
+    $("lebron-body").innerHTML = `<p class="standing-empty">${when}, so the crown is up for grabs.</p>`;
+    $("doofus-body").innerHTML = `<p class="standing-empty">${when}, so nobody's the doofus. Yet.</p>`;
     for (const [id] of middle) $(id).hidden = true;
     return;
   }
-  const totals = totalsFor(days, PLAYERS);
+  const totals = totalsFor(days, PLAYERS, month);
   const tiers = [...new Set(Object.values(totals))].sort((a, b) => b - a);
   const high = tiers[0];
   const low = tiers[tiers.length - 1];
@@ -297,7 +306,8 @@ function renderStandings() {
     i > 0 ? `${fmt(tiers[i - 1] - tiers[i])} behind the papa above` : "",
     i < tiers.length - 1 ? `${fmt(tiers[i] - tiers[i + 1])} ahead of the next papa` : "",
   ].filter(Boolean).join(", ") || "all tied up";
-  const why = (i) => `Total points: <strong>${fmt(tiers[i])}</strong>, ${gaps(i)}`;
+  const label = month ? `${monthName(month)} points` : "Total points";
+  const why = (i) => `${label}: <strong>${fmt(tiers[i])}</strong>, ${gaps(i)}`;
 
   $("lebron-body").innerHTML = standingCard("crown", "--jewel", holders(high), why(0));
   middle.forEach(([id, icon], n) => {
@@ -355,6 +365,36 @@ function renderReigning() {
     .join("");
 }
 
+// Every finished month of the live season crowns a Lebron (most points that month), newest first.
+// The Season 1 champion closes out the list.
+function renderPast() {
+  if (view === "archive") return;
+  const current = monthKey(todayStr());
+  const months = [...new Set([...data.current.keys()].map(monthKey))].filter((m) => m < current).sort().reverse();
+  const entries = months.map((m) => {
+    const totals = totalsFor(data.current, SEASONS.current.players, m);
+    const high = Math.max(...Object.values(totals));
+    const champs = SEASONS.current.players.filter((p) => totals[p.id] === high);
+    return { when: `${monthName(m, { month: "long", year: "numeric" })}`, champs, pts: high };
+  });
+  if (data.archive.size) {
+    const past = SEASONS.archive;
+    const totals = totalsFor(data.archive, past.players);
+    const high = Math.max(...Object.values(totals));
+    entries.push({ when: `${past.label} champion`, champs: past.players.filter((p) => totals[p.id] === high), pts: high });
+  }
+  $("past-body").innerHTML = entries.length
+    ? `<ol class="past-list">${entries
+        .map((e) => `<li style="--pc:${e.champs[0].color}">
+            <svg class="past-crown" style="--jewel:${e.champs[0].color}" aria-hidden="true"><use href="#crown"/></svg>
+            <span class="past-when">${e.when}</span>
+            <span class="past-name">${e.champs.map((p) => p.full).join(" &amp; ")}</span>
+            <span class="past-pts">${fmt(e.pts)} pts</span>
+          </li>`)
+        .join("")}</ol>`
+    : `<p class="standing-empty">No past Lebrons yet. The first one is crowned when this month ends.</p>`;
+}
+
 function render() {
   renderChrome();
   renderToday();
@@ -363,6 +403,7 @@ function render() {
   renderTally();
   renderStandings();
   renderReigning();
+  renderPast();
 }
 
 // Point the calendar at the right month for the season on screen.
